@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Kitap Kayıt Uygulaması</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 30px auto; padding: 0 15px; }
+        h1 { color: #2c3e50; }
+        form { background: #f4f6f8; padding: 15px; border-radius: 6px; margin-bottom: 20px; }
+        input { padding: 6px; margin: 4px 8px 4px 0; }
+        button { padding: 6px 14px; cursor: pointer; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+        th { background: #2c3e50; color: white; }
+        #mesaj { margin: 10px 0; font-weight: bold; }
+        .hata { color: #c0392b; }
+        .basari { color: #27ae60; }
+    </style>
+</head>
+<body>
+<h1>📚 Kitap Kayıt Uygulaması</h1>
+
+<form id="kitapForm">
+    <input type="text" id="ad" placeholder="Kitap adı">
+    <input type="text" id="yazar" placeholder="Yazar">
+    <input type="number" id="yayinYili" placeholder="Yayın yılı">
+    <button type="submit">Kaydet</button>
+</form>
+
+<div>
+    <input type="text" id="arama" placeholder="Yazara göre ara">
+    <button onclick="kitaplariGetir()">Ara / Listele</button>
+</div>
+
+<div id="mesaj"></div>
+
+<table>
+    <thead>
+    <tr><th>ID</th><th>Kitap Adı</th><th>Yazar</th><th>Yıl</th><th>Eklenme Tarihi</th><th></th></tr>
+    </thead>
+    <tbody id="liste"></tbody>
+</table>
+
+<script>
+    const API = "/api/kitaplar";
+
+    function mesajGoster(metin, tur) {
+        const m = document.getElementById("mesaj");
+        m.textContent = metin;
+        m.className = tur;
+    }
+
+    // Kayitli verileri okur (GET)
+    async function kitaplariGetir() {
+        const yazar = document.getElementById("arama").value;
+        const url = yazar ? API + "?yazar=" + encodeURIComponent(yazar) : API;
+        const cevap = await fetch(url);
+        const kitaplar = await cevap.json();
+
+        const tbody = document.getElementById("liste");
+        tbody.innerHTML = "";
+        kitaplar.forEach(k => {
+            const tr = document.createElement("tr");
+            [k.id, k.ad, k.yazar, k.yayinYili ?? "-", k.eklenmeTarihi ? k.eklenmeTarihi.replace("T", " ").substring(0, 16) : "-"]
+                .forEach(deger => {
+                    const td = document.createElement("td");
+                    td.textContent = deger; // textContent: HTML enjeksiyonuna karsi guvenli
+                    tr.appendChild(td);
+                });
+            const silTd = document.createElement("td");
+            const silBtn = document.createElement("button");
+            silBtn.textContent = "Sil";
+            silBtn.onclick = () => kitapSil(k.id);
+            silTd.appendChild(silBtn);
+            tr.appendChild(silTd);
+            tbody.appendChild(tr);
+        });
+    }
+
+    // Yeni kayit ekler (POST)
+    document.getElementById("kitapForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const yil = document.getElementById("yayinYili").value;
+        const kitap = {
+            ad: document.getElementById("ad").value,
+            yazar: document.getElementById("yazar").value,
+            yayinYili: yil ? parseInt(yil) : null
+        };
+        const cevap = await fetch(API, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(kitap)
+        });
+        if (cevap.ok) {
+            mesajGoster("Kitap kaydedildi.", "basari");
+            e.target.reset();
+            kitaplariGetir();
+        } else {
+            const hata = await cevap.json();
+            mesajGoster("Hata: " + Object.values(hata).join(", "), "hata");
+        }
+    });
+
+    // Kaydi siler (DELETE)
+    async function kitapSil(id) {
+        await fetch(API + "/" + id, { method: "DELETE" });
+        mesajGoster("Kitap silindi.", "basari");
+        kitaplariGetir();
+    }
+
+    kitaplariGetir();
+</script>
+</body>
+</html>
